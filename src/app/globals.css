@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* ───────────────────────── Neev Brand System v1 ─────────────────────────
+   Architectural. Premium. Minimal. No purple gradients, no sparkles. */
+
+@theme {
+  /* Color system */
+  --color-charcoal: #181818;
+  --color-charcoal-soft: #242424;
+  --color-terracotta: #c86b3c;
+  --color-terracotta-hover: #b85d30;
+  --color-terracotta-soft: #f3e2d7;
+  --color-sand: #f7f3ed;
+  --color-gold: #e8c17a;
+  --color-muted: #8b8b8b;
+  --color-success: #2e8b57;
+  --color-error: #dc4c3f;
+
+  /* Typography — Satoshi with Inter fallback */
+  --font-sans: "Satoshi", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Border radius */
+  --radius-btn: 14px;
+  --radius-card: 18px;
+  --radius-input: 14px;
+  --radius-container: 24px;
+
+  /* Elevation */
+  --shadow-elev: 0px 8px 30px rgba(0, 0, 0, 0.05);
+  --shadow-elev-md: 0px 12px 40px rgba(0, 0, 0, 0.08);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-sand text-charcoal font-sans;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+  ::selection {
+    background: var(--color-terracotta);
+    color: white;
+  }
+}
+
+@layer utilities {
+  .card {
+    @apply bg-white rounded-[18px] border border-black/[0.06];
+    box-shadow: var(--shadow-elev);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+  }
+}
+
+/* Subtle entrance used across dashboard cards */
+@keyframes neev-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: neev-fade-up 0.3s ease-out both;
+}

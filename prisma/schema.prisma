@@ -1,0 +1,273 @@
+// Neev — AI Growth Operator
+// PostgreSQL schema. Dev uses embedded Postgres (scripts/db.mjs);
+// production points DATABASE_URL at any managed Postgres.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Auth (Better Auth) ─────────────────────────
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  role          String   @default("user") // "user" | "admin"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions      Session[]
+  accounts      Account[]
+  businesses    Business[]
+  conversations ChatConversation[]
+  credentials   ProviderCredential[]
+  auditLogs     AuditLog[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ───────────────────────── Core domain ─────────────────────────
+
+model Business {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  websiteUrl      String
+  industry        String
+  country         String
+  targetCustomers String
+  revenueRange    String?
+  goals           String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  runs          AnalysisRun[]
+  reports       Report[]
+  contentItems  ContentItem[]
+  roadmapTasks  RoadmapTask[]
+  conversations ChatConversation[]
+
+  @@index([userId])
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model AnalysisRun {
+  id          String    @id @default(cuid())
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status      RunStatus @default(QUEUED)
+  currentStep String?
+  // { [stepId]: { status: "pending"|"running"|"done"|"failed", error?: string } }
+  stepStates  Json      @default("{}")
+  error       String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  reports Report[]
+
+  @@index([businessId, createdAt])
+}
+
+enum ReportType {
+  WEBSITE_SNAPSHOT
+  BUSINESS_ANALYSIS
+  COMPETITORS
+  SEO_AUDIT
+  CONTENT_STRATEGY
+  LEAD_GENERATION
+  CONVERSION_AUDIT
+  GROWTH_ROADMAP
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  businessId String
+  business   Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  runId      String?
+  run        AnalysisRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  type       ReportType
+  data       Json
+  score      Int?
+  createdAt  DateTime     @default(now())
+
+  @@index([businessId, type, createdAt])
+}
+
+enum ContentChannel {
+  LINKEDIN
+  X
+  INSTAGRAM
+  BLOG
+  VIDEO
+  REEL
+}
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+}
+
+model ContentItem {
+  id           String         @id @default(cuid())
+  businessId   String
+  business     Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  channel      ContentChannel
+  title        String?
+  hook         String
+  body         String
+  cta          String?
+  hashtags     String[]       @default([])
+  status       ContentStatus  @default(DRAFT)
+  scheduledFor DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([businessId, channel])
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+model RoadmapTask {
+  id          String     @id @default(cuid())
+  businessId  String
+  business    Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  phase       Int // 30, 60, 90
+  category    String // SEO | Content | Sales | Lead Generation | Website | Branding
+  title       String
+  description String
+  impact      String? // high | medium | low
+  effort      String? // high | medium | low
+  status      TaskStatus @default(TODO)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([businessId, phase])
+}
+
+// ───────────────────────── AI Consultant ─────────────────────────
+
+model ChatConversation {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String   @default("New conversation")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  messages ChatMessage[]
+
+  @@index([businessId, updatedAt])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  content        String
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// ───────────────────────── Platform ─────────────────────────
+
+model ProviderCredential {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider        String // openai | anthropic | gemini | openrouter | groq | mistral | ollama | custom
+  label           String
+  baseUrl         String?
+  encryptedApiKey String // AES-256-GCM, see src/lib/crypto.ts
+  defaultModel    String?
+  isEnabled       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}
